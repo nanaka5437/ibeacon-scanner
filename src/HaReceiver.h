@@ -90,7 +90,6 @@ private:
     };
 
     bool m_importing = false;
-    bool m_cancelImport = false;
     int m_importDays = 0;
     QHash<QString, QString> m_importEntityMac;
     QHash<QString, QString> m_importEntityName;
