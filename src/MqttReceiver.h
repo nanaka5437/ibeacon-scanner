@@ -84,5 +84,6 @@ private:
     bool       m_connected   = false;
     bool       m_autoConnect = false;
     QString    m_statusText  = "未接続";
+    QString    m_closeText;  // 切断後に表示する理由
     quint16    m_packetId    = 1;
 };
