@@ -17,6 +17,8 @@ class QNetworkReply;
 class HaReceiver : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
+    // 接続エラー後の再試行中も true
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(QString serverUrl READ serverUrl WRITE setServerUrl NOTIFY serverUrlChanged)
     Q_PROPERTY(QString accessToken READ accessToken WRITE setAccessToken NOTIFY accessTokenChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect WRITE setAutoConnect NOTIFY autoConnectChanged)
@@ -28,6 +30,7 @@ public:
     explicit HaReceiver(QObject *parent = nullptr);
 
     bool connected() const { return m_connected; }
+    bool active() const { return m_pollTimer.isActive(); }
     QString serverUrl() const { return m_serverUrl; }
     QString accessToken() const { return m_accessToken; }
     bool autoConnect() const { return m_autoConnect; }
@@ -48,6 +51,7 @@ public:
 
 signals:
     void connectedChanged();
+    void activeChanged();
     void serverUrlChanged();
     void accessTokenChanged();
     void autoConnectChanged();
