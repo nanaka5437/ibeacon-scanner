@@ -533,6 +533,7 @@ static QByteArray extractManufData(const QByteArray &record, quint16 companyId)
 }
 
 void BeaconScanner::startAndroidScan() {
+    if (m_androidScanner) return;
     auto *scannerObj = new QJniObject("io/github/nanamitm/ibeaconscanner/QtBeaconScanner");
     if (!scannerObj->isValid()) {
         addLog("[Scan] ⚠ QtBeaconScanner クラスが見つかりません");
@@ -599,6 +600,7 @@ void BeaconScanner::pollAndroidScan() {
 
         if (address.isEmpty() && devName == "SCAN_FAILED") {
             addLog(QString("[Scan] ⚠ Android BLE スキャンエラー: code=%1").arg(parts[2]));
+            stopAndroidScan();
             m_scanning = false;
             emit scanningChanged();
             setStatusText(QString("エラー: BLEスキャン失敗(code=%1)").arg(parts[2]));
