@@ -37,6 +37,8 @@ ColumnLayout {
                 id: deviceCombo
                 Layout.fillWidth: true
                 model: history.knownDevices
+                textRole: "label"
+                valueRole: "deviceId"
                 displayText: count > 0 ? currentText : "(デバイスなし)"
             }
 
@@ -52,8 +54,8 @@ ColumnLayout {
     Button {
         text: "検索"
         Layout.fillWidth: true
-        enabled: history.knownDevices.length > 0
-        onClicked: history.search(deviceCombo.currentText, rangeCombo.currentIndex)
+        enabled: deviceCombo.currentIndex >= 0
+        onClicked: history.search(deviceCombo.currentValue, rangeCombo.currentIndex)
     }
 
     // 件数

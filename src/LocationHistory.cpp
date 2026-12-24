@@ -71,16 +71,29 @@ void LocationHistory::initDb() {
 
 void LocationHistory::loadKnownDevices() {
     QSqlQuery q(m_db);
-    q.exec("SELECT DISTINCT device_id, device_name FROM location_history ORDER BY device_name");
-    QStringList list;
-    while (q.next()) {
-        const QString name = q.value(1).toString();
-        list << (name.isEmpty() ? q.value(0).toString() : name);
+    q.exec("SELECT DISTINCT device_id FROM location_history ORDER BY device_id");
+    while (q.next())
+        updateDevice(q.value(0).toString());
+}
+
+void LocationHistory::updateDevice(const QString &id) {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT device_name FROM location_history WHERE device_id = ? "
+              "ORDER BY timestamp DESC, id DESC LIMIT 1");
+    q.addBindValue(id);
+    if (!q.exec() || !q.next()) return;
+    const QString name = q.value(0).toString();
+    const QString label = name.isEmpty() || name == id ? id : name + " (" + id + ")";
+    const QVariantMap item{{"label", label}, {"deviceId", id}};
+    const int index = m_deviceIndices.value(id, -1);
+    if (index < 0) {
+        m_deviceIndices.insert(id, m_knownDevices.size());
+        m_knownDevices.append(item);
+    } else {
+        if (m_knownDevices.at(index) == item) return;
+        m_knownDevices[index] = item;
     }
-    if (m_knownDevices != list) {
-        m_knownDevices = list;
-        emit knownDevicesChanged();
-    }
+    emit knownDevicesChanged();
 }
 
 void LocationHistory::addRecord(const QString &deviceId, const QString &deviceName,
@@ -98,11 +111,8 @@ void LocationHistory::addRecord(const QString &deviceId, const QString &deviceNa
     if (!q.exec())
         qWarning() << "Insert failed:" << q.lastError().text();
 
-    const QString display = deviceName.isEmpty() ? deviceId : deviceName;
-    if (!m_knownDevices.contains(display)) {
-        m_knownDevices.append(display);
-        emit knownDevicesChanged();
-    }
+    if (q.numRowsAffected() > 0)
+        updateDevice(deviceId);
 }
 
 void LocationHistory::importRecord(const QString &deviceId, const QString &deviceName,
@@ -129,16 +139,32 @@ void LocationHistory::importRecord(const QString &deviceId, const QString &devic
         return;
     }
 
-    if (q.numRowsAffected() > 0) {
-        const QString display = deviceName.isEmpty() ? deviceId : deviceName;
-        if (!m_knownDevices.contains(display)) {
-            m_knownDevices.append(display);
-            emit knownDevicesChanged();
-        }
-    }
+    if (q.numRowsAffected() > 0)
+        updateDevice(deviceId);
 }
 
-void LocationHistory::search(const QString &deviceName, int rangeIndex) {
+void LocationHistory::adoptLegacyRecords(const QString &deviceId, const QString &deviceName) {
+    if (deviceId.isEmpty() || deviceName.isEmpty() || m_adoptedIds.contains(deviceId)) return;
+
+    // 旧版の HA 連携は current_mac を device_id にしていた。MQTT の ID はこの形式にならない
+    QSqlQuery q(m_db);
+    q.prepare("UPDATE location_history SET device_id = ? WHERE device_name = ? "
+              "AND (device_id LIKE '__:__:__:__:__:__' OR device_id = 'unavailable')");
+    q.addBindValue(deviceId);
+    q.addBindValue(deviceName);
+    if (!q.exec()) {
+        qWarning() << "adoptLegacyRecords failed:" << q.lastError().text();
+        return;
+    }
+    m_adoptedIds.insert(deviceId);
+    if (q.numRowsAffected() <= 0) return;
+
+    m_knownDevices.clear();
+    m_deviceIndices.clear();
+    loadKnownDevices();
+}
+
+void LocationHistory::search(const QString &deviceId, int rangeIndex) {
     const QDate today = QDate::currentDate();
     QDateTime from, to = QDateTime::currentDateTime();
 
@@ -154,13 +180,12 @@ void LocationHistory::search(const QString &deviceName, int rangeIndex) {
     q.prepare(R"(
         SELECT device_name, room, timestamp
         FROM location_history
-        WHERE (device_name = ? OR device_id = ?)
+        WHERE device_id = ?
           AND timestamp >= ? AND timestamp <= ?
         ORDER BY timestamp DESC
         LIMIT 500
     )");
-    q.addBindValue(deviceName);
-    q.addBindValue(deviceName);
+    q.addBindValue(deviceId);
     q.addBindValue(from.toSecsSinceEpoch());
     q.addBindValue(to.toSecsSinceEpoch());
     q.exec();
