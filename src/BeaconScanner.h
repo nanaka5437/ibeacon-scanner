@@ -66,7 +66,7 @@ private:
     QList<BeaconInfo> m_beacons;
     int m_txPowerOffset = 0;
     int m_sortKey = SortByLastSeen;
-    bool m_sortDescending = false;
+    bool m_sortDescending = true;
     bool m_sortPending = false;
     QTimer m_elapsedTimer;
 };
