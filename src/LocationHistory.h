@@ -28,14 +28,14 @@ private:
 class LocationHistory : public QObject {
     Q_OBJECT
     Q_PROPERTY(HistoryModel* results READ results CONSTANT)
-    Q_PROPERTY(QStringList knownDevices READ knownDevices NOTIFY knownDevicesChanged)
+    Q_PROPERTY(QVariantList knownDevices READ knownDevices NOTIFY knownDevicesChanged)
     Q_PROPERTY(int resultCount READ resultCount NOTIFY resultCountChanged)
 
 public:
     explicit LocationHistory(QObject *parent = nullptr);
 
     HistoryModel *results() { return &m_results; }
-    QStringList knownDevices() const { return m_knownDevices; }
+    QVariantList knownDevices() const { return m_knownDevices; }
     int resultCount() const { return m_resultCount; }
 
     void addRecord(const QString &deviceId, const QString &deviceName, const QString &room);
@@ -43,7 +43,7 @@ public:
                       const QString &room, qint64 timestamp);
 
     // rangeIndex: 0=今日 1=昨日 2=今週 3=全期間
-    Q_INVOKABLE void search(const QString &deviceName, int rangeIndex);
+    Q_INVOKABLE void search(const QString &deviceId, int rangeIndex);
 
 signals:
     void knownDevicesChanged();
@@ -52,10 +52,12 @@ signals:
 private:
     void initDb();
     void loadKnownDevices();
+    void updateDevice(const QString &id);
+    QHash<QString, int> m_deviceIndices;
 
     QSqlDatabase m_db;
     HistoryModel m_results;
-    QStringList m_knownDevices;
+    QVariantList m_knownDevices;
     QMap<QString, QString> m_lastRoom; // deviceId → 直前の部屋（重複防止）
     int m_resultCount = 0;
 };
