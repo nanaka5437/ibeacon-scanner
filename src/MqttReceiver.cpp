@@ -96,6 +96,11 @@ MqttReceiver::MqttReceiver(QObject *parent) : QObject(parent) {
     connect(&m_pingTimer, &QTimer::timeout, this, &MqttReceiver::onPingTimer);
 }
 
+MqttReceiver::~MqttReceiver() {
+    // The socket can emit disconnected after the timer and status text are destroyed.
+    QObject::disconnect(&m_socket, nullptr, this, nullptr);
+}
+
 QString MqttReceiver::brokerUrl() const {
     if (m_brokerHost.isEmpty()) return {};
     return QString("mqtt://%1:%2").arg(m_brokerHost).arg(m_brokerPort);
