@@ -77,6 +77,7 @@ private:
 
     QNetworkAccessManager m_network;
     QTimer m_pollTimer;
+    uint m_pollSession = 0;
     QHash<QString, QString> m_lastRoomByDevice;
     QString m_serverUrl;
     QString m_accessToken;

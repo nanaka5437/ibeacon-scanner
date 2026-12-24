@@ -107,6 +107,7 @@ void HaReceiver::connectServer() {
 
 void HaReceiver::disconnectServer() {
     m_pollTimer.stop();
+    ++m_pollSession;
     setConnected(false);
     setStatusText("切断");
     addLog("[HA] Bermuda連携を停止");
@@ -133,10 +134,14 @@ void HaReceiver::fetchStates() {
     addLog(QString("[HA] GET %1").arg(request.url().toString()));
     QNetworkReply *reply = m_network.get(request);
     reply->setProperty("haRequestType", "poll");
+    reply->setProperty("pollSession", m_pollSession);
 }
 
 void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     reply->deleteLater();
+
+    const QVariant session = reply->property("pollSession");
+    if (session.isValid() && session.toUInt() != m_pollSession) return;
 
     const QString requestType = reply->property("haRequestType").toString();
     if (requestType.startsWith("import")) {
