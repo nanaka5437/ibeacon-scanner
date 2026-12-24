@@ -10,7 +10,7 @@ import android.bluetooth.le.ScanSettings;
 import android.content.Context;
 import android.util.Base64;
 import android.util.Log;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * C++ 側 JNI コールバック方式の代わりに、Java がキューにスキャン結果を蓄積し
@@ -26,7 +26,13 @@ public class QtBeaconScanner {
     private boolean            mScanning = false;
 
     // スキャン結果キュー: "address\nname\nrssi\nscanRecordBase64" 形式
-    private final ConcurrentLinkedQueue<String> mQueue = new ConcurrentLinkedQueue<>();
+    // アプリがバックグラウンドの間は C++ 側の poll() が止まるため、古い結果から捨てて上限を守る
+    private static final int MAX_QUEUED = 1000;
+    private final LinkedBlockingQueue<String> mQueue = new LinkedBlockingQueue<>(MAX_QUEUED);
+
+    private void enqueue(String entry) {
+        while (!mQueue.offer(entry)) mQueue.poll();
+    }
 
     public boolean startScan(Context context) {
         BluetoothManager mgr =
@@ -65,7 +71,7 @@ public class QtBeaconScanner {
                         scanB64 = Base64.encodeToString(rec.getBytes(), Base64.NO_WRAP);
                     }
 
-                    mQueue.offer(address + "\n" + name + "\n" + rssi + "\n" + scanB64);
+                    enqueue(address + "\n" + name + "\n" + rssi + "\n" + scanB64);
                     Log.d(TAG, "queued: " + address + " rssi=" + rssi);
                 } catch (Exception e) {
                     Log.e(TAG, "onScanResult error: " + e.getMessage());
@@ -80,7 +86,7 @@ public class QtBeaconScanner {
             @Override
             public void onScanFailed(int errorCode) {
                 Log.e(TAG, "Scan failed: " + errorCode);
-                mQueue.offer("\nSCAN_FAILED\n" + errorCode + "\n");
+                enqueue("\nSCAN_FAILED\n" + errorCode + "\n");
             }
         };
 
