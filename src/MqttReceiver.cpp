@@ -202,6 +202,9 @@ void MqttReceiver::connectBroker() {
         setStatusText("URLを入力してください");
         return;
     }
+    // 応答待ちの接続が残っていると connectToHost が失敗するため、破棄してからやり直す
+    if (m_socket.state() != QAbstractSocket::UnconnectedState)
+        m_socket.abort();
     m_buffer.clear();
     m_rooms.clear();
     addLog(QString("[MQTT] 接続開始 → %1").arg(brokerUrl()));
