@@ -96,7 +96,7 @@ void BeaconModel::sortBeacons() {
         break;
     case SortByLastSeen:
         std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.lastSeen > b.lastSeen; // 最新が先頭
+            return a.lastSeen < b.lastSeen;
         });
         break;
     case SortByDistance:
@@ -109,9 +109,8 @@ void BeaconModel::sortBeacons() {
         });
         break;
     case SortByRssi:
-        // 信号が強い順（RSSIが大きい＝0に近い順）
         std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.rssi > b.rssi;
+            return a.rssi < b.rssi;
         });
         break;
     case SortByType:
