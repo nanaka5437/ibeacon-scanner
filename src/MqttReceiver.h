@@ -16,6 +16,7 @@ class MqttReceiver : public QObject {
 
 public:
     explicit MqttReceiver(QObject *parent = nullptr);
+    ~MqttReceiver() override;
 
     bool connected() const { return m_connected; }
     QString brokerUrl() const;
