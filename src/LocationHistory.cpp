@@ -136,6 +136,29 @@ void LocationHistory::importRecord(const QString &deviceId, const QString &devic
 
     QSqlQuery q(m_db);
     m_lastRoom.remove(deviceId);
+
+    // HA は取得期間の開始時点の状態も返すため、部屋が変わっていない記録は追加しない
+    q.prepare("SELECT room FROM location_history WHERE device_id = ? AND timestamp <= ? "
+              "ORDER BY timestamp DESC, id DESC LIMIT 1");
+    q.addBindValue(deviceId);
+    q.addBindValue(timestamp);
+    if (q.exec() && q.next() && q.value(0).toString() == room) return;
+
+    // 直後の記録が同じ部屋なら同じ移動を遅れて検知したものなので、実際の時刻に直す
+    q.prepare("SELECT id, room FROM location_history WHERE device_id = ? AND timestamp > ? "
+              "ORDER BY timestamp, id LIMIT 1");
+    q.addBindValue(deviceId);
+    q.addBindValue(timestamp);
+    if (q.exec() && q.next() && q.value(1).toString() == room) {
+        const qint64 id = q.value(0).toLongLong();
+        q.prepare("UPDATE location_history SET timestamp = ? WHERE id = ?");
+        q.addBindValue(timestamp);
+        q.addBindValue(id);
+        if (!q.exec())
+            qWarning() << "importRecord failed:" << q.lastError().text();
+        return;
+    }
+
     // 同一デバイス・同一タイムスタンプのレコードが既に存在する場合はスキップ
     q.prepare(R"(
         INSERT INTO location_history (device_id, device_name, room, timestamp)
