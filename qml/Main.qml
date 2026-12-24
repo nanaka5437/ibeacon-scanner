@@ -122,7 +122,8 @@ ApplicationWindow {
                         MouseArea {
                             id: sortBtnMouse
                             anchors.fill: parent
-                            onClicked: sortMenu.popup()
+                            // 位置を省略するとカーソル位置に開き、タッチ操作では画面の左上になる
+                            onClicked: sortMenu.popup(sortBtn, 0, sortBtn.height)
                         }
 
                         // 選択中の項目をもう一度押してもチェックが外れないようにする
@@ -131,6 +132,13 @@ ApplicationWindow {
 
                         Menu {
                             id: sortMenu
+                            // 最も長い項目が省略されない幅にする
+                            width: {
+                                let widest = 0
+                                for (let i = 0; i < count; ++i)
+                                    widest = Math.max(widest, itemAt(i).implicitWidth)
+                                return Math.max(implicitWidth, widest + leftPadding + rightPadding)
+                            }
 
                             MenuItem { text: "名前";          checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 0; onTriggered: beaconModel.sortKey = 0 }
                             MenuItem { text: "検出時間";       checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 1; onTriggered: beaconModel.sortKey = 1 }
