@@ -56,6 +56,5 @@ private:
     QSqlDatabase m_db;
     HistoryModel m_results;
     QStringList m_knownDevices;
-    QMap<QString, QString> m_lastRoom; // deviceId → 直前の部屋（重複防止）
     int m_resultCount = 0;
 };

@@ -85,18 +85,28 @@ void LocationHistory::loadKnownDevices() {
 
 void LocationHistory::addRecord(const QString &deviceId, const QString &deviceName,
                                 const QString &room) {
-    if (m_lastRoom.value(deviceId) == room) return; // 同じ部屋への重複記録を防ぐ
-    m_lastRoom[deviceId] = room;
-
+    if (deviceId.isEmpty() || room.isEmpty()) return;
     QSqlQuery q(m_db);
+    q.prepare("SELECT room FROM location_history WHERE device_id = ? "
+              "ORDER BY timestamp DESC, id DESC LIMIT 1");
+    q.addBindValue(deviceId);
+    if (!q.exec()) {
+        qWarning() << "Room lookup failed:" << q.lastError().text();
+        return;
+    }
+    if (q.next() && q.value(0).toString() == room) return;
+    q.finish();
+
     q.prepare("INSERT INTO location_history (device_id, device_name, room, timestamp) "
               "VALUES (?, ?, ?, ?)");
     q.addBindValue(deviceId);
     q.addBindValue(deviceName);
     q.addBindValue(room);
     q.addBindValue(QDateTime::currentSecsSinceEpoch());
-    if (!q.exec())
+    if (!q.exec()) {
         qWarning() << "Insert failed:" << q.lastError().text();
+        return;
+    }
 
     const QString display = deviceName.isEmpty() ? deviceId : deviceName;
     if (!m_knownDevices.contains(display)) {
