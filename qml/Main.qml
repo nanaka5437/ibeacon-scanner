@@ -36,7 +36,7 @@ ApplicationWindow {
                 anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                 Text {
                     text: scanner.statusText
-                    color: palette.highlightedText
+                    color: theme.statusText
                     font.pixelSize: 14
                     Layout.fillWidth: true
                 }
@@ -54,7 +54,7 @@ ApplicationWindow {
                             width: 4
                             height: 4
                             radius: 2
-                            color: palette.highlightedText
+                            color: theme.statusText
                             opacity: 0.25 + index * 0.09
                             x: 14 + Math.cos((index / 8) * Math.PI * 2) * 9 - width / 2
                             y: 14 + Math.sin((index / 8) * Math.PI * 2) * 9 - height / 2

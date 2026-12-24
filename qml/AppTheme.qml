@@ -31,6 +31,9 @@ QtObject {
     readonly property color danger: dark ? "#F28B82" : "#C62828"
     readonly property color neutral: dark ? "#AAB0BA" : "#757575"
 
+    // Android のダークモードでは highlight が明るい色になり、highlightedText の白では読めない
+    readonly property color statusText: luminance(palette.highlight) > 0.5 ? "#111827" : "#FFFFFF"
+
     readonly property color logBackground: dark ? "#111318" : palette.base
     readonly property color logText:       dark ? "#DADCE0" : palette.windowText
     readonly property color logSuccess:    dark ? "#81C995" : "#2E7D32"
