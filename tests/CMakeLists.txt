@@ -1,13 +1,16 @@
 cmake_minimum_required(VERSION 3.16)
 project(ScannerTests LANGUAGES CXX)
-find_package(Qt6 6.7 REQUIRED COMPONENTS Test Sql Bluetooth Network Concurrent)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Test Sql Bluetooth Network Concurrent
+    Quick QuickControls2)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 enable_testing()
 add_library(scanner STATIC ../src/BeaconScanner.cpp ../src/LocationHistory.cpp
     ../src/HaReceiver.cpp ../src/MqttReceiver.cpp)
 target_include_directories(scanner PUBLIC ../src)
-target_link_libraries(scanner PUBLIC Qt6::Sql Qt6::Bluetooth Qt6::Network Qt6::Concurrent)
+target_link_libraries(scanner PUBLIC Qt6::Sql Qt6::Bluetooth Qt6::Network Qt6::Concurrent
+    Qt6::Quick Qt6::QuickControls2)
+target_compile_definitions(scanner PUBLIC QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../qml")
 file(GLOB cases CONFIGURE_DEPENDS "*.cpp")
 foreach(source IN LISTS cases)
     get_filename_component(name "${source}" NAME_WE)

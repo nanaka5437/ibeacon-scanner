@@ -11,7 +11,9 @@
 #include <QtEndian>
 #include <QDebug>
 #include <QSettings>
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 
 // --- BeaconModel ---
 
@@ -106,63 +108,61 @@ void BeaconModel::scheduleSortIfNeeded() {
     QTimer::singleShot(0, this, &BeaconModel::sortBeacons);
 }
 
-void BeaconModel::sortBeacons() {
-    m_sortPending = false;
-    if (m_beacons.size() < 2) return;
-    beginResetModel();
+bool BeaconModel::lessThan(const BeaconInfo &a, const BeaconInfo &b) const {
     switch (m_sortKey) {
     case SortByName:
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            if (a.name.isEmpty() && b.name.isEmpty()) return false;
-            if (a.name.isEmpty()) return false;
-            if (b.name.isEmpty()) return true;
-            return a.name.toLower() < b.name.toLower();
-        });
-        break;
+        // 名前なしは末尾
+        if (a.name.isEmpty() || b.name.isEmpty()) return !a.name.isEmpty() && b.name.isEmpty();
+        return a.name.toLower() < b.name.toLower();
     case SortByLastSeen:
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.lastSeen < b.lastSeen;
-        });
-        break;
-    case SortByDistance:
-        std::sort(m_beacons.begin(), m_beacons.end(), [this](const BeaconInfo &a, const BeaconInfo &b) {
-            const double da = a.estimatedDistance(m_txPowerOffset);
-            const double db = b.estimatedDistance(m_txPowerOffset);
-            if (da < 0) return false;
-            if (db < 0) return true;
-            return da < db;
-        });
-        break;
+        return a.lastSeen < b.lastSeen;
+    case SortByDistance: {
+        // 距離不明は末尾
+        const double da = a.estimatedDistance(m_txPowerOffset);
+        const double db = b.estimatedDistance(m_txPowerOffset);
+        if (da < 0 || db < 0) return da >= 0 && db < 0;
+        return da < db;
+    }
     case SortByRssi:
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.rssi < b.rssi;
-        });
-        break;
+        return a.rssi < b.rssi;
     case SortByType:
         // iBeacon先頭、同種内はアドレス順
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            if (a.isIBeacon() != b.isIBeacon()) return a.isIBeacon();
-            return a.address < b.address;
-        });
-        break;
+        if (a.isIBeacon() != b.isIBeacon()) return a.isIBeacon();
+        return a.address < b.address;
     case SortByAddress:
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.address < b.address;
-        });
-        break;
+        return a.address < b.address;
     case SortByUuid:
         // UUID昇順、非iBeaconは末尾
-        std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            if (a.uuid.isEmpty() && b.uuid.isEmpty()) return false;
-            if (a.uuid.isEmpty()) return false;
-            if (b.uuid.isEmpty()) return true;
-            return a.uuid < b.uuid;
-        });
-        break;
+        if (a.uuid.isEmpty() || b.uuid.isEmpty()) return !a.uuid.isEmpty() && b.uuid.isEmpty();
+        return a.uuid < b.uuid;
     }
-    if (m_sortDescending)
-        std::reverse(m_beacons.begin(), m_beacons.end());
-    endResetModel();
+    return false;
+}
+
+void BeaconModel::sortBeacons() {
+    m_sortPending = false;
+    QList<int> order(m_beacons.size());
+    std::iota(order.begin(), order.end(), 0);
+    // 同順位の並びが更新のたびに入れ替わらないよう安定ソートを使う
+    std::stable_sort(order.begin(), order.end(), [this](int a, int b) {
+        return m_sortDescending ? lessThan(m_beacons.at(b), m_beacons.at(a))
+                                : lessThan(m_beacons.at(a), m_beacons.at(b));
+    });
+    if (std::is_sorted(order.cbegin(), order.cend())) return;
+
+    // モデルをリセットするとリストのスクロール位置が先頭に戻るため、並び替えとして通知する
+    emit layoutAboutToBeChanged({}, QAbstractItemModel::VerticalSortHint);
+    QList<BeaconInfo> sorted;
+    sorted.reserve(order.size());
+    for (int row : std::as_const(order))
+        sorted.append(m_beacons.at(row));
+    m_beacons = sorted;
+    const QModelIndexList from = persistentIndexList();
+    QModelIndexList to;
+    for (const QModelIndex &old : from)
+        to.append(index(order.indexOf(old.row())));
+    changePersistentIndexList(from, to);
+    emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
 }
 
 void BeaconModel::setSortDescending(bool desc) {
