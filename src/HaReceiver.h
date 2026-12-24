@@ -68,6 +68,7 @@ private slots:
 private:
     QUrl statesUrl() const;
     void fetchStates();
+    void cancelPoll();
     bool processStates(const QByteArray &payload);
     void setConnected(bool connected);
     void setStatusText(const QString &text);
@@ -82,6 +83,7 @@ private:
     QNetworkAccessManager m_network;
     QTimer m_pollTimer;
     uint m_pollSession = 0;
+    QPointer<QNetworkReply> m_pollReply;
     QHash<QString, QString> m_lastRoomByDevice;
     QString m_serverUrl;
     QString m_accessToken;
