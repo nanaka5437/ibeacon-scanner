@@ -125,21 +125,25 @@ ApplicationWindow {
                             onClicked: sortMenu.popup()
                         }
 
+                        // 選択中の項目をもう一度押してもチェックが外れないようにする
+                        ButtonGroup { id: sortKeyGroup }
+                        ButtonGroup { id: sortOrderGroup }
+
                         Menu {
                             id: sortMenu
 
-                            MenuItem { text: "名前";          checkable: true; checked: beaconModel.sortKey === 0; onTriggered: beaconModel.sortKey = 0 }
-                            MenuItem { text: "検出時間";       checkable: true; checked: beaconModel.sortKey === 1; onTriggered: beaconModel.sortKey = 1 }
-                            MenuItem { text: "距離";          checkable: true; checked: beaconModel.sortKey === 2; onTriggered: beaconModel.sortKey = 2 }
-                            MenuItem { text: "RSSI";          checkable: true; checked: beaconModel.sortKey === 3; onTriggered: beaconModel.sortKey = 3 }
-                            MenuItem { text: "種別 (iBeacon優先)"; checkable: true; checked: beaconModel.sortKey === 4; onTriggered: beaconModel.sortKey = 4 }
-                            MenuItem { text: "MACアドレス";   checkable: true; checked: beaconModel.sortKey === 5; onTriggered: beaconModel.sortKey = 5 }
-                            MenuItem { text: "UUID";          checkable: true; checked: beaconModel.sortKey === 6; onTriggered: beaconModel.sortKey = 6 }
+                            MenuItem { text: "名前";          checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 0; onTriggered: beaconModel.sortKey = 0 }
+                            MenuItem { text: "検出時間";       checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 1; onTriggered: beaconModel.sortKey = 1 }
+                            MenuItem { text: "距離";          checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 2; onTriggered: beaconModel.sortKey = 2 }
+                            MenuItem { text: "RSSI";          checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 3; onTriggered: beaconModel.sortKey = 3 }
+                            MenuItem { text: "種別 (iBeacon優先)"; checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 4; onTriggered: beaconModel.sortKey = 4 }
+                            MenuItem { text: "MACアドレス";   checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 5; onTriggered: beaconModel.sortKey = 5 }
+                            MenuItem { text: "UUID";          checkable: true; ButtonGroup.group: sortKeyGroup; checked: beaconModel.sortKey === 6; onTriggered: beaconModel.sortKey = 6 }
 
                             MenuSeparator {}
 
-                            MenuItem { text: "↑ 昇順"; checkable: true; checked: !beaconModel.sortDescending; onTriggered: beaconModel.sortDescending = false }
-                            MenuItem { text: "↓ 降順"; checkable: true; checked: beaconModel.sortDescending;  onTriggered: beaconModel.sortDescending = true  }
+                            MenuItem { text: "↑ 昇順"; checkable: true; ButtonGroup.group: sortOrderGroup; checked: !beaconModel.sortDescending; onTriggered: beaconModel.sortDescending = false }
+                            MenuItem { text: "↓ 降順"; checkable: true; ButtonGroup.group: sortOrderGroup; checked: beaconModel.sortDescending;  onTriggered: beaconModel.sortDescending = true  }
                         }
                     }
 
