@@ -428,7 +428,7 @@ ApplicationWindow {
 
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: autoConnectCheck.toggle()
+                                    onClicked: mqtt.autoConnect = !mqtt.autoConnect
                                 }
                             }
                         }
@@ -572,7 +572,7 @@ ApplicationWindow {
 
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: haAutoConnectCheck.toggle()
+                                    onClicked: ha.autoConnect = !ha.autoConnect
                                 }
                             }
                         }
@@ -702,7 +702,7 @@ ApplicationWindow {
 
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: verboseLogCheck.toggle()
+                                    onClicked: scanner.verboseLogging = !scanner.verboseLogging
                                 }
                             }
                         }
