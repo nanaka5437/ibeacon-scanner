@@ -93,6 +93,7 @@ MqttReceiver::MqttReceiver(QObject *parent) : QObject(parent) {
     connect(&m_socket, &QTcpSocket::readyRead,    this, &MqttReceiver::onReadyRead);
     connect(&m_socket, &QAbstractSocket::errorOccurred, this, &MqttReceiver::onSocketError);
 
+    m_clock.start();
     m_pingTimer.setInterval(30000);
     connect(&m_pingTimer, &QTimer::timeout, this, &MqttReceiver::onPingTimer);
 }
@@ -202,6 +203,7 @@ void MqttReceiver::connectBroker() {
         return;
     }
     m_buffer.clear();
+    m_rooms.clear();
     addLog(QString("[MQTT] 接続開始 → %1").arg(brokerUrl()));
     if (!m_username.isEmpty())
         addLog(QString("[MQTT] 認証あり (user: %1)").arg(m_username));
@@ -338,8 +340,15 @@ void MqttReceiver::handlePublish(quint8 flags, const QByteArray &data) {
 
     const QString deviceId   = parts[2];
     const QString deviceName = json.value("name").toString(deviceId);
-    const QString room       = json.value("room").toString();
+    QString       room       = json.value("room").toString();
     const double  distance   = json.value("distance").toDouble(-1.0);
+
+    // ESPresense の JSON に room はなく、espresense/devices/<端末>/<受信機の部屋> で送られる。
+    // room を含む JSON は送信側で部屋を判定済みとみなし、そのまま使う
+    if (room.isEmpty()) {
+        if (parts.size() != 4 || parts[3].isEmpty()) return;
+        room = m_rooms.update(deviceId, parts[3], distance, m_clock.elapsed());
+    }
 
     if (room.isEmpty()) return;
     emit deviceLocationUpdated(deviceId, deviceName, room, distance);

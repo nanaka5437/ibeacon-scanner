@@ -2,6 +2,8 @@
 #include <QObject>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QElapsedTimer>
+#include "RoomTracker.h"
 
 class MqttReceiver : public QObject {
     Q_OBJECT
@@ -73,6 +75,8 @@ private:
     QTcpSocket m_socket;
     QTimer     m_pingTimer;
     QByteArray m_buffer;
+    RoomTracker m_rooms;
+    QElapsedTimer m_clock;
     QString    m_brokerHost;
     int        m_brokerPort = 1883;
     QString    m_username;
