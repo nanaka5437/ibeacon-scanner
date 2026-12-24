@@ -532,7 +532,7 @@ ApplicationWindow {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: ha.connected ? "停止" : "接続"
+                                    text: ha.active ? "停止" : "接続"
                                     color: theme.buttonText
                                     font.pixelSize: 13
                                     font.bold: true
@@ -542,7 +542,7 @@ ApplicationWindow {
                                     id: haConnectMouse
                                     anchors.fill: parent
                                     onClicked: {
-                                        if (ha.connected) {
+                                        if (ha.active) {
                                             ha.disconnectServer()
                                         } else {
                                             ha.serverUrl = haUrlField.text

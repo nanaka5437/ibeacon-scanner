@@ -122,6 +122,7 @@ void HaReceiver::connectServer() {
     addLog(QString("[HA] Token: %1文字").arg(m_accessToken.size()));
     setStatusText("接続中...");
     m_pollTimer.start();
+    emit activeChanged();
     fetchStates();
 }
 
@@ -131,6 +132,7 @@ void HaReceiver::disconnectServer() {
     setConnected(false);
     setStatusText("切断");
     addLog("[HA] Bermuda連携を停止");
+    emit activeChanged();
 }
 
 void HaReceiver::pollNow() {
