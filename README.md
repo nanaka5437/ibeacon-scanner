@@ -57,6 +57,8 @@ iBeacon と判定されたデバイスは、カード上に以下の情報を表
 
 Windows では、短い周期で強制的な stop/start を繰り返すと USB Bluetooth アダプターが不安定になることがあります。このため、Qt Bluetooth の discovery timeout による自然終了後、短い休止を挟んで再開します。
 
+Android では、初回検出と最終検出時刻は随時反映し、同じ端末の RSSI と推定距離は設定間隔が過ぎた後の最初の受信で更新します。BLE の受信自体は継続します。
+
 Android では、Qt Bluetooth の `QBluetoothDeviceDiscoveryAgent` ではなく Android の `BluetoothLeScanner` を直接使います。Java 側でスキャン結果をキューに蓄積し、C++ 側が定期的に poll して取り出す方式です。JNI ネイティブ callback 登録に依存しないため、Android 実機での接続点を単純にしています。
 
 ## ESPresense / MQTT 連携
