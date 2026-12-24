@@ -282,7 +282,7 @@ void MqttReceiver::processPacket(quint8 typeAndFlags, const QByteArray &data) {
             addLog("[MQTT] espresense/devices/# をサブスクライブ");
             setStatusText(msg);
             m_socket.write(buildSubscribe("espresense/devices/#"));
-            m_packetId++;
+
             m_pingTimer.start();
         } else {
             static const QMap<quint8, QString> errors = {
@@ -303,6 +303,13 @@ void MqttReceiver::processPacket(quint8 typeAndFlags, const QByteArray &data) {
         handlePublish(typeAndFlags & 0x0F, data);
         break;
     case 9: // SUBACK
+        if (data.size() != 3 || quint8(data[0]) != (m_packetId >> 8)
+            || quint8(data[1]) != (m_packetId & 0xff) || data[2] != 0) {
+            m_socket.abort();
+            addLog("[MQTT] SUBACK: 購読拒否または不正な応答");
+            setStatusText("購読拒否または不正な応答");
+            return;
+        }
         addLog("[MQTT] SUBACK: サブスクライブ完了");
         break;
     case 13: // PINGRESP
