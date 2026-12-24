@@ -65,7 +65,7 @@ private slots:
 private:
     QUrl statesUrl() const;
     void fetchStates();
-    void processStates(const QByteArray &payload);
+    bool processStates(const QByteArray &payload);
     void setConnected(bool connected);
     void setStatusText(const QString &text);
     void addLog(const QString &text);

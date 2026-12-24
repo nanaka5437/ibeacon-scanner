@@ -172,7 +172,11 @@ void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     } else if (requestType == "importHistory") {
         processImportHistory(payload, reply->property("haEntityId").toString());
     } else {
-        processStates(payload);
+        if (!processStates(payload)) {
+            setConnected(false);
+            setStatusText("エラー: /api/states の応答が不正です");
+            return;
+        }
         if (!m_connected) {
             addLog("[HA] Home Assistant 接続確認");
             setConnected(true);
@@ -181,7 +185,7 @@ void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     }
 }
 
-void HaReceiver::processStates(const QByteArray &payload) {
+bool HaReceiver::processStates(const QByteArray &payload) {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
@@ -189,11 +193,11 @@ void HaReceiver::processStates(const QByteArray &payload) {
                    .arg(parseError.errorString())
                    .arg(parseError.offset));
         addLog("[HA] 応答先頭: " + QString::fromUtf8(payload.left(240)));
-        return;
+        return false;
     }
     if (!doc.isArray()) {
         addLog("[HA] /api/states の応答をJSON配列として読めませんでした");
-        return;
+        return false;
     }
 
     addLog(QString("[HA] state数: %1").arg(doc.array().size()));
@@ -234,6 +238,7 @@ void HaReceiver::processStates(const QByteArray &payload) {
     addLog(QString("[HA] Bermuda Area候補: %1").arg(matched));
     if (matched == 0)
         addLog("[HA] BermudaのAreaセンサーは見つかりませんでした");
+    return true;
 }
 
 void HaReceiver::setConnected(bool connected) {
