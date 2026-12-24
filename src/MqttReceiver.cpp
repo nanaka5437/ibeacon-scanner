@@ -320,9 +320,10 @@ void MqttReceiver::handlePublish(quint8 flags, const QByteArray &data) {
     if (json.isEmpty()) return;
 
     const QStringList parts = topic.split('/');
-    if (parts.size() < 3) return;
+    if (parts.size() < 3 || parts[0] != "espresense" || parts[1] != "devices"
+        || parts[2].isEmpty()) return;
 
-    const QString deviceId   = parts.last();
+    const QString deviceId   = parts[2];
     const QString deviceName = json.value("name").toString(deviceId);
     const QString room       = json.value("room").toString();
     const double  distance   = json.value("distance").toDouble(-1.0);
