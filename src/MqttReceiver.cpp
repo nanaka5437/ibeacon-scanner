@@ -105,7 +105,9 @@ MqttReceiver::~MqttReceiver() {
 
 QString MqttReceiver::brokerUrl() const {
     if (m_brokerHost.isEmpty()) return {};
-    return QString("mqtt://%1:%2").arg(m_brokerHost).arg(m_brokerPort);
+    // IPv6 アドレスは [] で囲まないとポートと区別できない
+    const QString host = m_brokerHost.contains(':') ? "[" + m_brokerHost + "]" : m_brokerHost;
+    return QString("mqtt://%1:%2").arg(host).arg(m_brokerPort);
 }
 
 void MqttReceiver::setBrokerUrl(const QString &url) {
