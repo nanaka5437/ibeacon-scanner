@@ -15,11 +15,25 @@
 
 // --- BeaconModel ---
 
+namespace {
+// 最新・強電波を先頭にするのが自然なキー（それ以外は昇順が自然）
+bool prefersDescending(int key) {
+    return key == BeaconModel::SortByLastSeen || key == BeaconModel::SortByRssi;
+}
+}
+
 BeaconModel::BeaconModel(QObject *parent) : QAbstractListModel(parent) {
     QSettings s;
     m_txPowerOffset  = s.value("beacon/txPowerOffset",  0).toInt();
     m_sortKey        = s.value("beacon/sortKey",        SortByLastSeen).toInt();
     m_sortDescending = s.value("beacon/sortDescending", false).toBool();
+    // 旧版は検出時間と RSSI の昇順・降順が逆だったため、見た目の並びを保つよう一度だけ変換する
+    if (s.value("beacon/sortOrderVersion", 1).toInt() < 2) {
+        if (prefersDescending(m_sortKey))
+            m_sortDescending = !m_sortDescending;
+        s.setValue("beacon/sortDescending", m_sortDescending);
+        s.setValue("beacon/sortOrderVersion", 2);
+    }
     m_elapsedTimer.setInterval(1000);
     connect(&m_elapsedTimer, &QTimer::timeout, this, &BeaconModel::refreshElapsedTimes);
     m_elapsedTimer.start();
@@ -107,7 +121,7 @@ void BeaconModel::sortBeacons() {
         break;
     case SortByLastSeen:
         std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.lastSeen > b.lastSeen; // 最新が先頭
+            return a.lastSeen < b.lastSeen;
         });
         break;
     case SortByDistance:
@@ -120,9 +134,8 @@ void BeaconModel::sortBeacons() {
         });
         break;
     case SortByRssi:
-        // 信号が強い順（RSSIが大きい＝0に近い順）
         std::sort(m_beacons.begin(), m_beacons.end(), [](const BeaconInfo &a, const BeaconInfo &b) {
-            return a.rssi > b.rssi;
+            return a.rssi < b.rssi;
         });
         break;
     case SortByType:
@@ -162,9 +175,15 @@ void BeaconModel::setSortDescending(bool desc) {
 
 void BeaconModel::setSortKey(int key) {
     if (m_sortKey == key) return;
+    // 自然な向きが異なるキーへ切り替えるときは向きも反転する（検出時間の新しい順 → 名前の昇順）
+    const bool flip = prefersDescending(m_sortKey) != prefersDescending(key);
     m_sortKey = key;
     QSettings().setValue("beacon/sortKey", key);
     emit sortKeyChanged();
+    if (flip) {
+        setSortDescending(!m_sortDescending);
+        return;
+    }
     sortBeacons();
 }
 
