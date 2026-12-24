@@ -15,6 +15,9 @@
 namespace {
 constexpr int MinPollIntervalMs = 5000;
 constexpr int MaxPollIntervalMs = 60000;
+// 応答が途絶えた接続を待ち続けないための上限。履歴の取得は時間がかかるため長めにする
+constexpr int StatesTimeoutMs = 30000;
+constexpr int HistoryTimeoutMs = 120000;
 
 QString trimmedUrl(QString url) {
     url = url.trimmed();
@@ -113,6 +116,7 @@ void HaReceiver::connectServer() {
         return;
     }
 
+    cancelPoll();
     addLog("[HA] Bermuda連携を開始: " + m_serverUrl);
     addLog(QString("[HA] API: %1").arg(statesUrl().toString()));
     addLog(QString("[HA] Token: %1文字").arg(m_accessToken.size()));
@@ -123,7 +127,7 @@ void HaReceiver::connectServer() {
 
 void HaReceiver::disconnectServer() {
     m_pollTimer.stop();
-    ++m_pollSession;
+    cancelPoll();
     setConnected(false);
     setStatusText("切断");
     addLog("[HA] Bermuda連携を停止");
@@ -137,7 +141,16 @@ QUrl HaReceiver::statesUrl() const {
     return QUrl(trimmedUrl(m_serverUrl) + "/api/states");
 }
 
+void HaReceiver::cancelPoll() {
+    ++m_pollSession;
+    if (auto *reply = m_pollReply.data()) {
+        m_pollReply = nullptr;
+        reply->abort();
+    }
+}
+
 void HaReceiver::fetchStates() {
+    if (m_pollReply) return; // 前回の応答待ち
     if (m_serverUrl.isEmpty() || m_accessToken.isEmpty()) {
         addLog("[HA] API取得をスキップ: URLまたはトークンが未設定");
         return;
@@ -148,13 +161,16 @@ void HaReceiver::fetchStates() {
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
     addLog(QString("[HA] GET %1").arg(request.url().toString()));
+    request.setTransferTimeout(StatesTimeoutMs);
     QNetworkReply *reply = m_network.get(request);
+    m_pollReply = reply;
     reply->setProperty("haRequestType", "poll");
     reply->setProperty("pollSession", m_pollSession);
 }
 
 void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     reply->deleteLater();
+    if (reply == m_pollReply) m_pollReply = nullptr;
 
     const QVariant session = reply->property("pollSession");
     if (session.isValid() && session.toUInt() != m_pollSession) return;
@@ -298,6 +314,7 @@ void HaReceiver::importHistory(int days) {
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
+    request.setTransferTimeout(StatesTimeoutMs);
     m_importReply = m_network.get(request);
     m_importReply->setProperty("haRequestType", "importStates");
 }
@@ -398,6 +415,7 @@ void HaReceiver::fetchNextEntityHistory() {
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
     request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(HistoryTimeoutMs);
     m_importReply = m_network.get(request);
     m_importReply->setProperty("haRequestType", "importHistory");
     m_importReply->setProperty("haEntityId", chunk.entityId);
