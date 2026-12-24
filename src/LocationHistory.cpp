@@ -87,15 +87,18 @@ void LocationHistory::addRecord(const QString &deviceId, const QString &deviceNa
                                 const QString &room) {
     if (deviceId.isEmpty() || room.isEmpty()) return;
     QSqlQuery q(m_db);
-    q.prepare("SELECT room FROM location_history WHERE device_id = ? "
-              "ORDER BY timestamp DESC, id DESC LIMIT 1");
-    q.addBindValue(deviceId);
-    if (!q.exec()) {
-        qWarning() << "Room lookup failed:" << q.lastError().text();
-        return;
+    if (!m_lastRoom.contains(deviceId)) {
+        q.prepare("SELECT room FROM location_history WHERE device_id = ? "
+                  "ORDER BY timestamp DESC, id DESC LIMIT 1");
+        q.addBindValue(deviceId);
+        if (!q.exec()) {
+            qWarning() << "Room lookup failed:" << q.lastError().text();
+            return;
+        }
+        if (q.next()) m_lastRoom.insert(deviceId, q.value(0).toString());
+        q.finish();
     }
-    if (q.next() && q.value(0).toString() == room) return;
-    q.finish();
+    if (m_lastRoom.value(deviceId) == room) return;
 
     q.prepare("INSERT INTO location_history (device_id, device_name, room, timestamp) "
               "VALUES (?, ?, ?, ?)");
@@ -107,6 +110,8 @@ void LocationHistory::addRecord(const QString &deviceId, const QString &deviceNa
         qWarning() << "Insert failed:" << q.lastError().text();
         return;
     }
+
+    m_lastRoom.insert(deviceId, room);
 
     const QString display = deviceName.isEmpty() ? deviceId : deviceName;
     if (!m_knownDevices.contains(display)) {
@@ -120,6 +125,7 @@ void LocationHistory::importRecord(const QString &deviceId, const QString &devic
     if (deviceId.isEmpty() || room.isEmpty()) return;
 
     QSqlQuery q(m_db);
+    m_lastRoom.remove(deviceId);
     // 同一デバイス・同一タイムスタンプのレコードが既に存在する場合はスキップ
     q.prepare(R"(
         INSERT INTO location_history (device_id, device_name, room, timestamp)
