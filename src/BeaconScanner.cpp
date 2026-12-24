@@ -60,9 +60,19 @@ QHash<int, QByteArray> BeaconModel::roleNames() const {
     };
 }
 
-void BeaconModel::updateOrAdd(const BeaconInfo &info) {
+void BeaconModel::updateOrAdd(BeaconInfo info, int rssiIntervalMs) {
+    info.rssiSampleTime = info.lastSeen;
     for (int i = 0; i < m_beacons.size(); ++i) {
         if (m_beacons[i].address == info.address) {
+            const auto &previous = m_beacons.at(i);
+            const auto elapsed = previous.rssiSampleTime.msecsTo(info.lastSeen);
+            // Keep discovery time and advertisement metadata live between signal samples.
+            if (elapsed >= 0 && elapsed < rssiIntervalMs && previous.rssi != 0
+                && previous.uuid == info.uuid && previous.major == info.major
+                && previous.minor == info.minor && previous.txPower == info.txPower) {
+                info.rssi = previous.rssi;
+                info.rssiSampleTime = previous.rssiSampleTime;
+            }
             m_beacons[i] = info;
             emit dataChanged(index(i), index(i));
             scheduleSortIfNeeded();
@@ -677,7 +687,7 @@ void BeaconScanner::onAndroidScanResult(const QString &address, const QString &n
         }
     }
 
-    m_model.updateOrAdd(beacon);
+    m_model.updateOrAdd(beacon, scanInterval());
 }
 
 #endif // Q_OS_ANDROID

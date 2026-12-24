@@ -41,7 +41,7 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    void updateOrAdd(const BeaconInfo &info);
+    void updateOrAdd(BeaconInfo info, int rssiIntervalMs = 0);
     Q_INVOKABLE void clear();
 
     int txPowerOffset() const { return m_txPowerOffset; }

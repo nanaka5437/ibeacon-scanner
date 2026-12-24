@@ -11,6 +11,7 @@ struct BeaconInfo {
     int rssi = 0;
     int txPower = 0;
     QDateTime lastSeen;
+    QDateTime rssiSampleTime;
 
     bool isIBeacon() const { return !uuid.isEmpty(); }
 
