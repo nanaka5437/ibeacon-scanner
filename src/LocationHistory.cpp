@@ -108,11 +108,11 @@ void LocationHistory::addRecord(const QString &deviceId, const QString &deviceNa
     q.addBindValue(deviceName);
     q.addBindValue(room);
     q.addBindValue(QDateTime::currentSecsSinceEpoch());
-    if (!q.exec()) {
+    if (!q.exec())
         qWarning() << "Insert failed:" << q.lastError().text();
-        return;
-    }
-    updateDevice(deviceId);
+
+    if (q.numRowsAffected() > 0)
+        updateDevice(deviceId);
 }
 
 void LocationHistory::importRecord(const QString &deviceId, const QString &deviceName,
