@@ -11,6 +11,7 @@
 #include <atomic>
 #include <memory>
 
+class QJsonArray;
 class QNetworkReply;
 
 class HaReceiver : public QObject {
@@ -56,6 +57,8 @@ signals:
     void logMessage(const QString &text);
     void deviceLocationUpdated(const QString &deviceId, const QString &deviceName,
                                const QString &room, double distance);
+    // 名前が一意な Bermuda 端末の entity_id と端末名
+    void deviceIdentified(const QString &deviceId, const QString &deviceName);
     void historicalRecordReady(const QString &deviceId, const QString &deviceName,
                                const QString &room, qint64 timestamp);
 
@@ -70,6 +73,7 @@ private:
     void setStatusText(const QString &text);
     void addLog(const QString &text);
 
+    void identifyDevices(const QJsonArray &states);
     void processImportStates(const QByteArray &payload);
     void fetchNextEntityHistory();
     void processImportHistory(const QByteArray &payload, const QString &entityId);
@@ -92,7 +96,6 @@ private:
     bool m_importing = false;
     bool m_cancelImport = false;
     int m_importDays = 0;
-    QHash<QString, QString> m_importEntityMac;
     QHash<QString, QString> m_importEntityName;
     QList<ImportChunk> m_importChunks;
     int m_importTotalChunks = 0;

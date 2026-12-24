@@ -143,6 +143,27 @@ void LocationHistory::importRecord(const QString &deviceId, const QString &devic
         updateDevice(deviceId);
 }
 
+void LocationHistory::adoptLegacyRecords(const QString &deviceId, const QString &deviceName) {
+    if (deviceId.isEmpty() || deviceName.isEmpty() || m_adoptedIds.contains(deviceId)) return;
+
+    // 旧版の HA 連携は current_mac を device_id にしていた。MQTT の ID はこの形式にならない
+    QSqlQuery q(m_db);
+    q.prepare("UPDATE location_history SET device_id = ? WHERE device_name = ? "
+              "AND (device_id LIKE '__:__:__:__:__:__' OR device_id = 'unavailable')");
+    q.addBindValue(deviceId);
+    q.addBindValue(deviceName);
+    if (!q.exec()) {
+        qWarning() << "adoptLegacyRecords failed:" << q.lastError().text();
+        return;
+    }
+    m_adoptedIds.insert(deviceId);
+    if (q.numRowsAffected() <= 0) return;
+
+    m_knownDevices.clear();
+    m_deviceIndices.clear();
+    loadKnownDevices();
+}
+
 void LocationHistory::search(const QString &deviceId, int rangeIndex) {
     const QDate today = QDate::currentDate();
     QDateTime from, to = QDateTime::currentDateTime();

@@ -31,6 +31,22 @@ QString friendlyDeviceName(QString friendlyName, const QString &fallback) {
         friendlyName.chop(5);
     return friendlyName.isEmpty() ? fallback : friendlyName;
 }
+
+// Bermuda の Area センサーなら端末名を、それ以外なら空文字列を返す
+QString bermudaDeviceName(const QJsonObject &stateObject) {
+    const QString entityId = stateObject.value("entity_id").toString();
+    if (!entityId.startsWith("sensor.")) return {};
+
+    const QJsonObject attrs = stateObject.value("attributes").toObject();
+    const QString friendlyName = attrs.value("friendly_name").toString().trimmed();
+    const QString deviceClass = attrs.value("device_class").toString().trimmed();
+    if (attrs.value("current_mac").toString().trimmed().isEmpty()
+        || attrs.value("area_name").toString().trimmed().isEmpty()
+        || !friendlyName.endsWith(" Area", Qt::CaseInsensitive)
+        || (!deviceClass.isEmpty() && deviceClass != "bermuda__custom_device_class"))
+        return {};
+    return friendlyDeviceName(friendlyName, entityId);
+}
 }
 
 HaReceiver::HaReceiver(QObject *parent) : QObject(parent) {
@@ -195,30 +211,18 @@ void HaReceiver::processStates(const QByteArray &payload) {
     }
 
     addLog(QString("[HA] state数: %1").arg(doc.array().size()));
+    identifyDevices(doc.array());
     int matched = 0;
     for (const QJsonValue &value : doc.array()) {
         const QJsonObject stateObject = value.toObject();
-        const QString entityId = stateObject.value("entity_id").toString();
-        if (!entityId.startsWith("sensor.")) continue;
-
         const QString state = stateObject.value("state").toString().trimmed();
         if (state.isEmpty() || state == "unknown" || state == "unavailable") continue;
 
-        const QJsonObject attrs = stateObject.value("attributes").toObject();
-        const QString currentMac = attrs.value("current_mac").toString().trimmed();
-        const QString areaName = attrs.value("area_name").toString().trimmed();
-        const QString friendlyName = attrs.value("friendly_name").toString().trimmed();
-        const QString deviceClass = attrs.value("device_class").toString().trimmed();
+        const QString deviceName = bermudaDeviceName(stateObject);
+        if (deviceName.isEmpty()) continue;
 
-        const bool looksLikeBermudaArea =
-            !currentMac.isEmpty()
-            && !areaName.isEmpty()
-            && friendlyName.endsWith(" Area", Qt::CaseInsensitive)
-            && (deviceClass.isEmpty() || deviceClass == "bermuda__custom_device_class");
-        if (!looksLikeBermudaArea) continue;
-
-        const QString deviceId = currentMac;
-        const QString deviceName = friendlyDeviceName(friendlyName, entityId);
+        // current_mac は端末のアドレス変更に追従して変わるため、ID には entity_id を使う
+        const QString deviceId = stateObject.value("entity_id").toString();
         const QString room = state;
         if (room.isEmpty()) continue;
 
@@ -232,6 +236,21 @@ void HaReceiver::processStates(const QByteArray &payload) {
     addLog(QString("[HA] Bermuda Area候補: %1").arg(matched));
     if (matched == 0)
         addLog("[HA] BermudaのAreaセンサーは見つかりませんでした");
+}
+
+void HaReceiver::identifyDevices(const QJsonArray &states) {
+    QHash<QString, QStringList> idsByName;
+    for (const QJsonValue &value : states) {
+        const QJsonObject stateObject = value.toObject();
+        const QString deviceName = bermudaDeviceName(stateObject);
+        if (!deviceName.isEmpty())
+            idsByName[deviceName].append(stateObject.value("entity_id").toString());
+    }
+    // 同名の端末が複数あると旧履歴の持ち主を決められないため、名前が一意な端末だけ通知する
+    for (auto it = idsByName.cbegin(); it != idsByName.cend(); ++it) {
+        if (it.value().size() == 1)
+            emit deviceIdentified(it.value().first(), it.key());
+    }
 }
 
 void HaReceiver::setConnected(bool connected) {
@@ -263,7 +282,6 @@ void HaReceiver::importHistory(int days) {
 
     m_importing = true;
     m_importDays = days;
-    m_importEntityMac.clear();
     m_importEntityName.clear();
     emit importingChanged();
     addLog(QString("[HA] 過去%1日分の履歴インポート開始").arg(days));
@@ -286,41 +304,28 @@ void HaReceiver::processImportStates(const QByteArray &payload) {
         return;
     }
 
-    m_importEntityMac.clear();
+    identifyDevices(doc.array());
     m_importEntityName.clear();
     for (const QJsonValue &v : doc.array()) {
         const QJsonObject obj = v.toObject();
-        const QString entityId = obj.value("entity_id").toString();
-        if (!entityId.startsWith("sensor.")) continue;
-
-        const QJsonObject attrs = obj.value("attributes").toObject();
-        const QString currentMac   = attrs.value("current_mac").toString().trimmed();
-        const QString areaName     = attrs.value("area_name").toString().trimmed();
-        const QString friendlyName = attrs.value("friendly_name").toString().trimmed();
-        const QString deviceClass  = attrs.value("device_class").toString().trimmed();
-
-        if (currentMac.isEmpty() || areaName.isEmpty()
-            || !friendlyName.endsWith(" Area", Qt::CaseInsensitive)
-            || (!deviceClass.isEmpty() && deviceClass != "bermuda__custom_device_class"))
-            continue;
-
-        m_importEntityMac[entityId]  = currentMac;
-        m_importEntityName[entityId] = friendlyDeviceName(friendlyName, entityId);
+        const QString deviceName = bermudaDeviceName(obj);
+        if (!deviceName.isEmpty())
+            m_importEntityName[obj.value("entity_id").toString()] = deviceName;
     }
 
-    if (m_importEntityMac.isEmpty()) {
+    if (m_importEntityName.isEmpty()) {
         addLog("[HA] インポート: BermudaのAreaセンサーが見つかりません");
         m_importing = false;
         emit importingChanged();
         return;
     }
 
-    addLog(QString("[HA] インポート: %1件のデバイスを検出").arg(m_importEntityMac.size()));
+    addLog(QString("[HA] インポート: %1件のデバイスを検出").arg(m_importEntityName.size()));
 
     // エンティティ × 日数分のチャンクを生成（1チャンク = 1日分）
     const QDateTime now = QDateTime::currentDateTime().toUTC();
     m_importChunks.clear();
-    for (const QString &entityId : m_importEntityMac.keys()) {
+    for (const QString &entityId : m_importEntityName.keys()) {
         for (int day = m_importDays; day >= 1; --day) {
             ImportChunk chunk;
             chunk.entityId = entityId;
@@ -333,7 +338,7 @@ void HaReceiver::processImportStates(const QByteArray &payload) {
     m_importTotalChunks = m_importChunks.size();
     m_importedCount = 0;
     addLog(QString("[HA] インポート: %1チャンク (1日×%2エンティティ×%3日)")
-               .arg(m_importTotalChunks).arg(m_importEntityMac.size()).arg(m_importDays));
+               .arg(m_importTotalChunks).arg(m_importEntityName.size()).arg(m_importDays));
     fetchNextEntityHistory();
 }
 
@@ -443,11 +448,10 @@ void HaReceiver::onImportWorkerFinished() {
 
     const QList<QPair<qint64, QString>> results = m_importWatcher.result();
     const QString entityId   = m_importingEntityId;
-    const QString mac        = m_importEntityMac.value(entityId);
     const QString deviceName = m_importEntityName.value(entityId);
 
     for (const auto &[timestamp, room] : results) {
-        emit historicalRecordReady(mac, deviceName, room, timestamp);
+        emit historicalRecordReady(entityId, deviceName, room, timestamp);
         ++m_importedCount;
     }
 

@@ -42,6 +42,9 @@ public:
     void importRecord(const QString &deviceId, const QString &deviceName,
                       const QString &room, qint64 timestamp);
 
+    // 旧版が MAC アドレスで保存した HA の履歴を、同名端末の固定 ID へ引き継ぐ
+    void adoptLegacyRecords(const QString &deviceId, const QString &deviceName);
+
     // rangeIndex: 0=今日 1=昨日 2=今週 3=全期間
     Q_INVOKABLE void search(const QString &deviceId, int rangeIndex);
 
@@ -54,6 +57,7 @@ private:
     void loadKnownDevices();
     void updateDevice(const QString &id);
     QHash<QString, int> m_deviceIndices;
+    QSet<QString> m_adoptedIds; // 旧履歴の引き継ぎを確認済みの ID
 
     QSqlDatabase m_db;
     HistoryModel m_results;

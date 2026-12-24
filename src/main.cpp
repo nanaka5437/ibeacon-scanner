@@ -41,6 +41,8 @@ int main(int argc, char *argv[]) {
                      &history, &LocationHistory::addRecord);
     QObject::connect(&ha, &HaReceiver::deviceLocationUpdated,
                      &history, &LocationHistory::addRecord);
+    QObject::connect(&ha, &HaReceiver::deviceIdentified,
+                     &history, &LocationHistory::adoptLegacyRecords);
     QObject::connect(&ha, &HaReceiver::historicalRecordReady,
                      &history, &LocationHistory::importRecord);
 
