@@ -204,6 +204,7 @@ void MqttReceiver::connectBroker() {
     }
     m_buffer.clear();
     m_rooms.clear();
+    m_closeText.clear();
     addLog(QString("[MQTT] 接続開始 → %1").arg(brokerUrl()));
     if (!m_username.isEmpty())
         addLog(QString("[MQTT] 認証あり (user: %1)").arg(m_username));
@@ -216,6 +217,7 @@ void MqttReceiver::connectBroker() {
 void MqttReceiver::disconnectBroker() {
     m_pingTimer.stop();
     addLog("[MQTT] 切断要求");
+    m_closeText = "切断";
     m_socket.write(QByteArray("\xE0\x00", 2));
     m_socket.disconnectFromHost();
 }
@@ -230,7 +232,7 @@ void MqttReceiver::onSocketDisconnected() {
     m_connected = false;
     emit connectedChanged();
     addLog("[MQTT] 切断");
-    setStatusText("切断");
+    setStatusText(m_closeText.isEmpty() ? QString("切断") : m_closeText);
 }
 
 void MqttReceiver::onSocketError(QAbstractSocket::SocketError) {
@@ -238,7 +240,10 @@ void MqttReceiver::onSocketError(QAbstractSocket::SocketError) {
     emit connectedChanged();
     const QString msg = m_socket.errorString();
     addLog("[MQTT] ⚠ TCPエラー: " + msg);
-    setStatusText("エラー: " + msg);
+    // 接続拒否や切断要求の後に続くソケットエラーで、本来の理由を上書きしない
+    if (m_closeText.isEmpty())
+        m_closeText = "エラー: " + msg;
+    setStatusText(m_closeText);
 }
 
 void MqttReceiver::onReadyRead() {
@@ -297,7 +302,8 @@ void MqttReceiver::processPacket(quint8 typeAndFlags, const QByteArray &data) {
             const QString reason = errors.value(returnCode,
                                                  QString("不明なエラー(code=%1)").arg(returnCode));
             addLog("[MQTT] ⚠ CONNACK 拒否: " + reason);
-            setStatusText("接続拒否: " + reason);
+            m_closeText = "接続拒否: " + reason;
+            setStatusText(m_closeText);
         }
         break;
     }
