@@ -6,6 +6,7 @@
 #include <QPermissions>
 #ifdef Q_OS_ANDROID
 #include <QJniObject>
+#include "AndroidScanFields.h"
 #endif
 #include <QtEndian>
 #include <QDebug>
@@ -589,7 +590,7 @@ void BeaconScanner::pollAndroidScan() {
         const QString entry = result.toString();
         if (entry.isNull()) break;
 
-        const QStringList parts = entry.split('\n');
+        const QStringList parts = androidScanFields(entry);
         if (parts.size() < 4) continue;
 
         const QString &address = parts[0];
