@@ -40,6 +40,14 @@ ColumnLayout {
                 textRole: "label"
                 valueRole: "deviceId"
                 displayText: count > 0 ? currentText : "(デバイスなし)"
+
+                // 端末一覧が更新されると先頭に戻るため、選んだ端末を選び直す
+                property string selectedDevice
+                onActivated: selectedDevice = currentValue
+                onModelChanged: {
+                    const selected = indexOfValue(selectedDevice)
+                    if (selected >= 0) currentIndex = selected
+                }
             }
 
             Text { text: "期間:"; font.pixelSize: 13; color: root.theme.bodyText }
