@@ -22,6 +22,7 @@ qt_add_executable(ibeacon-scanner
     src/BeaconScanner.h
     src/BeaconScanner.cpp
     src/BeaconInfo.h
+    src/RoomTracker.h
     src/MqttReceiver.h
     src/MqttReceiver.cpp
     src/HaReceiver.h
