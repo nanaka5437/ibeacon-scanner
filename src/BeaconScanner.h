@@ -60,6 +60,7 @@ signals:
 private:
     QString elapsedText(const QDateTime &dateTime) const;
     void refreshElapsedTimes();
+    bool lessThan(const BeaconInfo &a, const BeaconInfo &b) const;
     void sortBeacons();
     void scheduleSortIfNeeded();
 
