@@ -139,14 +139,15 @@ void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     reply->deleteLater();
 
     const QString requestType = reply->property("haRequestType").toString();
+    if (requestType.startsWith("import")) {
+        if (reply != m_importReply) return;
+        m_importReply = nullptr;
+    }
     const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QByteArray payload = reply->readAll();
     addLog(QString("[HA] 応答: HTTP %1, %2 bytes").arg(httpStatus).arg(payload.size()));
 
     if (reply->error() != QNetworkReply::NoError) {
-        // cancelImport() による abort は静かに無視する
-        if (m_cancelImport && reply->error() == QNetworkReply::OperationCanceledError)
-            return;
         const QString message = reply->errorString();
         addLog(QString("[HA] エラー: %1 (%2)").arg(message).arg(static_cast<int>(reply->error())));
         if (!payload.isEmpty())
@@ -162,13 +163,9 @@ void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     }
 
     if (requestType == "importStates") {
-        // キャンセル済みなら無視
-        if (!m_cancelImport)
-            processImportStates(payload);
+        processImportStates(payload);
     } else if (requestType == "importHistory") {
-        // キャンセル済みなら無視（遅延レスポンスが返ってきても再取得しない）
-        if (!m_cancelImport)
-            processImportHistory(payload, reply->property("haEntityId").toString());
+        processImportHistory(payload, reply->property("haEntityId").toString());
     } else {
         processStates(payload);
         if (!m_connected) {
@@ -262,6 +259,7 @@ void HaReceiver::importHistory(int days) {
     }
 
     m_importing = true;
+    m_importedCount = 0;
     m_importDays = days;
     m_importEntityMac.clear();
     m_importEntityName.clear();
@@ -339,13 +337,13 @@ void HaReceiver::processImportStates(const QByteArray &payload) {
 
 void HaReceiver::cancelImport() {
     if (!m_importing) return;
-    m_cancelImport = true;
     if (m_cancelFlag) m_cancelFlag->store(true);
     m_importChunks.clear();
     // ダウンロード中のHTTP replyを即座に中断してデータ転送を止める
     if (m_importReply) {
-        m_importReply->abort();
+        auto *reply = m_importReply.data();
         m_importReply = nullptr;
+        reply->abort();
     }
     addLog(QString("[HA] キャンセル (処理済み: %1件)").arg(m_importedCount));
     m_importing = false;
@@ -357,7 +355,6 @@ void HaReceiver::fetchNextEntityHistory() {
         addLog(QString("[HA] インポート完了: 計%1件").arg(m_importedCount));
         if (m_importedCount == 0)
             addLog("[HA] データなし: HAのLogbookにこのセンサーの履歴がない可能性があります");
-        m_cancelImport = false;
         m_importing = false;
         emit importingChanged();
         return;
@@ -435,11 +432,7 @@ void HaReceiver::processImportHistory(const QByteArray &payload, const QString &
 }
 
 void HaReceiver::onImportWorkerFinished() {
-    // キャンセル済みなら結果を破棄。UIはcancelImport()で既に更新済み
-    if (m_cancelImport) {
-        m_cancelImport = false;
-        return;
-    }
+    if (m_cancelFlag->load()) return;
 
     const QList<QPair<qint64, QString>> results = m_importWatcher.result();
     const QString entityId   = m_importingEntityId;
