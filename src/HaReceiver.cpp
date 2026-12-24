@@ -140,9 +140,10 @@ void HaReceiver::fetchStates() {
 void HaReceiver::onReplyFinished(QNetworkReply *reply) {
     reply->deleteLater();
 
+    const QVariant session = reply->property("pollSession");
+    if (session.isValid() && session.toUInt() != m_pollSession) return;
+
     const QString requestType = reply->property("haRequestType").toString();
-    if (requestType == "poll" && reply->property("pollSession").toUInt() != m_pollSession)
-        return;
     const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QByteArray payload = reply->readAll();
     addLog(QString("[HA] 応答: HTTP %1, %2 bytes").arg(httpStatus).arg(payload.size()));
