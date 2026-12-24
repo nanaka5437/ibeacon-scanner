@@ -4,6 +4,7 @@
 #include <QSettings>
 #include <QDateTime>
 #include <QUrl>
+#include <QUuid>
 
 // --- MQTT 3.1.1 パケット構築 ---
 
@@ -41,7 +42,7 @@ QByteArray MqttReceiver::buildConnect() const {
     varHeader.append(static_cast<char>(60));   // Keepalive 60s
 
     QByteArray payload;
-    payload.append(encodeString("ibeacon-scanner-qt"));
+    payload.append(encodeString("ibe" + QUuid::createUuid().toString(QUuid::Id128).left(20)));
     if (!m_username.isEmpty()) {
         payload.append(encodeString(m_username));
         if (!m_password.isEmpty())
