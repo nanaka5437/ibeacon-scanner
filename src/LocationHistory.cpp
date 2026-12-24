@@ -98,18 +98,33 @@ void LocationHistory::updateDevice(const QString &id) {
 
 void LocationHistory::addRecord(const QString &deviceId, const QString &deviceName,
                                 const QString &room) {
-    if (m_lastRoom.value(deviceId) == room) return; // 同じ部屋への重複記録を防ぐ
-    m_lastRoom[deviceId] = room;
-
+    if (deviceId.isEmpty() || room.isEmpty()) return;
     QSqlQuery q(m_db);
+    if (!m_lastRoom.contains(deviceId)) {
+        q.prepare("SELECT room FROM location_history WHERE device_id = ? "
+                  "ORDER BY timestamp DESC, id DESC LIMIT 1");
+        q.addBindValue(deviceId);
+        if (!q.exec()) {
+            qWarning() << "Room lookup failed:" << q.lastError().text();
+            return;
+        }
+        if (q.next()) m_lastRoom.insert(deviceId, q.value(0).toString());
+        q.finish();
+    }
+    if (m_lastRoom.value(deviceId) == room) return;
+
     q.prepare("INSERT INTO location_history (device_id, device_name, room, timestamp) "
               "VALUES (?, ?, ?, ?)");
     q.addBindValue(deviceId);
     q.addBindValue(deviceName);
     q.addBindValue(room);
     q.addBindValue(QDateTime::currentSecsSinceEpoch());
-    if (!q.exec())
+    if (!q.exec()) {
         qWarning() << "Insert failed:" << q.lastError().text();
+        return;
+    }
+
+    m_lastRoom.insert(deviceId, room);
 
     if (q.numRowsAffected() > 0)
         updateDevice(deviceId);
@@ -120,6 +135,7 @@ void LocationHistory::importRecord(const QString &deviceId, const QString &devic
     if (deviceId.isEmpty() || room.isEmpty()) return;
 
     QSqlQuery q(m_db);
+    m_lastRoom.remove(deviceId);
     // 同一デバイス・同一タイムスタンプのレコードが既に存在する場合はスキップ
     q.prepare(R"(
         INSERT INTO location_history (device_id, device_name, room, timestamp)
