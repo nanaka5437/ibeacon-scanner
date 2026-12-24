@@ -185,10 +185,10 @@ void LocationHistory::search(const QString &deviceId, int rangeIndex) {
     QDateTime from, to = QDateTime::currentDateTime();
 
     switch (rangeIndex) {
-    case 0: from = QDateTime(today,              QTime(0, 0)); break;
-    case 1: from = QDateTime(today.addDays(-1),  QTime(0, 0));
-            to   = QDateTime(today,              QTime(0, 0)); break;
-    case 2: from = QDateTime(today.addDays(-7),  QTime(0, 0)); break;
+    case 0: from = today.startOfDay(); break;
+    case 1: from = today.addDays(-1).startOfDay();
+            to = today.startOfDay().addSecs(-1); break;
+    case 2: from = today.addDays(1 - today.dayOfWeek()).startOfDay(); break;
     default: from = QDateTime::fromSecsSinceEpoch(0); break;
     }
 
